@@ -109,7 +109,7 @@ class ResultModal extends Modal {
     if(this.warnings.length) {
       el.createEl('h3',{text:`${t.warnings} · ${this.warnings.length} ${t.count}`});el.createEl('p',{text:t.warningIntro,cls:'noteport-footnote'});
       const ul=el.createEl('ul',{cls:'noteport-warnings'});
-      for(const w of this.warnings) ul.createEl('li',{text:w.code==='duplicate'?`${t.duplicate} ${w.detail}`:`${w.code==='image'?t.image:w.code==='mermaid'?t.mermaid:t.unsupported}: ${w.detail}`});
+      for(const w of this.warnings) ul.createEl('li',{text:w.code==='duplicate'?`${t.duplicate} ${w.detail}`:`${w.code==='image'?t.image:w.code==='mermaid'?t.mermaid:w.code==='caption'?t.caption:t.unsupported}: ${w.detail}`});
     }
     const actions=el.createDiv({cls:'noteport-actions'});
     const folder=actions.createEl('button',{text:t.folder});folder.onclick=()=>desktop().shell.showItemInFolder(this.destination);

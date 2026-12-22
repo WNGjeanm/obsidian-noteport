@@ -1,13 +1,14 @@
 import { marked, type Token } from 'marked';
-import { AlignmentType, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, LevelSuffix, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType, type IRunOptions, type IParagraphOptions } from 'docx';
+import { AlignmentType, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, LevelSuffix, Packer, Paragraph, ShadingType, SimpleField, Table, TableCell, TableRow, TextRun, WidthType, type IRunOptions, type IParagraphOptions } from 'docx';
 import sizeOf from 'image-size';
 import JSZip from 'jszip';
 import type { ExportSettings } from './settings';
+import {parseCaption,splitImageCaptionLines,type CaptionCandidate} from './captions';
 
 export interface ImageAsset { data: Uint8Array; displayWidth?: number; displayHeight?: number; }
 export type ImageResolver = (target: string) => Promise<ImageAsset | null>;
 export type MermaidRenderer = (source: string) => Promise<ImageAsset>;
-export interface ExportWarning { code: 'image' | 'mermaid' | 'unsupported' | 'duplicate'; detail: string; }
+export interface ExportWarning { code: 'image' | 'mermaid' | 'caption' | 'unsupported' | 'duplicate'; detail: string; }
 type Inline = TextRun | ExternalHyperlink | ImageRun;
 type Block = Paragraph | Table;
 const headingStyles = ['Heading1','Heading2','Heading3','Heading4','Heading5','Heading6'];
@@ -39,6 +40,9 @@ export async function exportMarkdown(markdown: string, title: string, settings: 
   let listSequence = 0;
   let diagramSequence = 0;
   const listConfigs: any[] = [];
+  const captionCandidates=new WeakMap<Block,CaptionCandidate>();
+  const mediaKinds=new WeakMap<Block,'figure'|'table'>();
+  const figureOptions=new WeakMap<Block,IParagraphOptions>();
   const source = markdown.replace(/^\uFEFF/, '').replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)(?:\r?\n|$)/, '');
   // Formulas are retained as literal source; they are not silently dropped.
   if (/\$[^\n$]+\$|^\s*\$\$/m.test(source)) warn('unsupported', 'LaTeX / $…$');
@@ -51,7 +55,8 @@ export async function exportMarkdown(markdown: string, title: string, settings: 
     const width=asset.displayWidth ?? dimensions.width,height=asset.displayHeight ?? dimensions.height;
     if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw new Error('Invalid image dimensions');
     const requested = size ? Math.min(size.width/width,size.height?size.height/height:Infinity) : 1;
-    const scale = Math.min(requested,maxWidth/width,780/height);
+    // Reserve vertical space for a caption and nearby headings on an A4 page.
+    const scale = Math.min(requested,maxWidth/width,700/height);
     return new ImageRun({data:asset.data,type:type as 'png'|'jpg'|'gif'|'bmp',transformation:{width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))},altText:{name:alt,description:alt,title:alt}});
   }
   function imageLabel(value:string) {
@@ -112,7 +117,13 @@ export async function exportMarkdown(markdown: string, title: string, settings: 
           const options=paragraphOptions();
           const content=await inlines(t.tokens ?? [{type:'text',raw:t.text,text:t.text}],{},Math.max(48,600-(list?48*(list.level+1):context.quote?32:0)));
           const imageOnly=content.length>0&&content.every(x=>x instanceof ImageRun);
-          result.push(new Paragraph({...options,...(imageOnly&&!list&&!context.quote?{style:'Image'}:{}),children:content}));break;
+          const imageParagraphOptions={...options,...(imageOnly&&!list&&!context.quote?{style:'Image'}:{}),children:content};
+          const paragraph=new Paragraph(imageParagraphOptions);
+          if(!list&&!context.quote&&!context.cell) {
+            if(imageOnly){mediaKinds.set(paragraph,'figure');figureOptions.set(paragraph,imageParagraphOptions);}
+            else {const caption=parseCaption(t.text??'');if(caption)captionCandidates.set(paragraph,caption);}
+          }
+          result.push(paragraph);break;
         }
         case 'blockquote': {
           if (/^\[![^\]]+\]/.test(t.text)) warn('unsupported','Callout → quote / 提示块转为引用');
@@ -142,7 +153,9 @@ export async function exportMarkdown(markdown: string, title: string, settings: 
             for(let j=0;j<rows[i].length;j++) cells.push(new TableCell({margins:{top:60,bottom:60,left:100,right:100},shading:i===0?{fill:'EDF1F6'}:undefined,children:[new Paragraph({style:'TableText',alignment:t.align[j]=== 'center'?AlignmentType.CENTER:t.align[j]==='right'?AlignmentType.RIGHT:AlignmentType.LEFT,children:await inlines(rows[i][j].tokens,{bold:i===0},Math.max(48,600/rows[i].length-14))})]}));
             tableRows.push(new TableRow({tableHeader:i===0,children:cells}));
           }
-          result.push(new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:tableRows})); break;
+          const table=new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:tableRows});
+          if(!list&&!context.quote)mediaKinds.set(table,'table');
+          result.push(table);break;
         }
         case 'code': {
           if(/^mermaid(?:\s|$)/i.test(t.lang || '')) {
@@ -151,7 +164,10 @@ export async function exportMarkdown(markdown: string, title: string, settings: 
               if(!renderMermaid)throw new Error('Mermaid renderer is unavailable');
               const asset=await renderMermaid(t.text);
               const diagram=imageRun(asset,`Mermaid ${id}`,Math.max(48,600-(list?48*(list.level+1):context.quote?32:0)));
-              result.push(new Paragraph({...paragraphOptions(),style:'Image',children:[diagram]}));break;
+              const options={...paragraphOptions(),style:'Image',children:[diagram]};
+              const paragraph=new Paragraph(options);
+              if(!list&&!context.quote){mediaKinds.set(paragraph,'figure');figureOptions.set(paragraph,options);}
+              result.push(paragraph);break;
             }catch(error){warn('mermaid',`Mermaid ${id}: ${error instanceof Error?error.message:String(error)}`);}
           }
           else if (/^(dataview|dataviewjs|query|math)$/i.test(t.lang || '')) warn('unsupported',t.lang);
@@ -164,9 +180,32 @@ export async function exportMarkdown(markdown: string, title: string, settings: 
     }
     return result;
   }
-  const children = await blocks(marked.lexer(source,{...marked.defaults,gfm:true,breaks:false}));
+  const children = await blocks(splitImageCaptionLines(marked.lexer(source,{...marked.defaults,gfm:true,breaks:false})));
+  const captionCounts=new Map<CaptionCandidate['label'],{prefix:string;number:number}>();
+  for(let i=0;i<children.length;i++) {
+    const candidate=captionCandidates.get(children[i]);
+    if(!candidate)continue;
+    const before=children[i-1],after=children[i+1];
+    const hasPrevious=before&&mediaKinds.get(before)===candidate.kind;
+    const hasNext=after&&mediaKinds.get(after)===candidate.kind;
+    if(!hasPrevious&&!hasNext)continue;
+    const followsMedia=candidate.kind==='figure'?!!hasPrevious:!hasNext;
+    const previous=captionCounts.get(candidate.label);
+    const reset=previous?previous.prefix!==candidate.prefix:!!candidate.prefix;
+    const number=reset?(candidate.prefix?candidate.number:1):(previous?.number??0)+1;
+    captionCounts.set(candidate.label,{prefix:candidate.prefix,number});
+    if(number!==candidate.number)warn('caption',`${candidate.label} ${candidate.prefix}${candidate.number} → ${candidate.label} ${candidate.prefix}${number}`);
+    const titleRuns=candidate.title?await inlines(marked.Lexer.lexInline(candidate.title,marked.defaults)):[];
+    children[i]=new Paragraph({style:'Caption',keepNext:!followsMedia,children:[
+      new TextRun(`${candidate.label} ${candidate.prefix}`),new SimpleField(`SEQ ${candidate.label}${reset?` \\r ${number}`:''} \\* ARABIC`,String(number)),
+      ...(titleRuns.length?[new TextRun(' '),...titleRuns]:[])
+    ]});
+    if(followsMedia&&candidate.kind==='figure'&&figureOptions.has(before)) {
+      children[i-1]=new Paragraph({...figureOptions.get(before)!,keepNext:true});
+    }
+  }
   const headingNumbering = {reference:'headings',levels:headingStyles.map((style,i)=>({level:i,format:LevelFormat.DECIMAL,suffix:LevelSuffix.SPACE,text:Array.from({length:i+1},(_,j)=>`%${j+1}`).join('.'),start:1,style:{paragraph:{indent:{left:0,hanging:0}}}}))};
-  const doc = new Document({creator:'NotePort',title,description:'Exported from an Obsidian note with NotePort',
+  const doc = new Document({creator:'NotePort',title,description:'Exported from an Obsidian note with NotePort',features:{updateFields:captionCounts.size>0},
     styles:{default:{document:{run:{font:{ascii:'Calibri',hAnsi:'Calibri',eastAsia:'宋体'},size:22,color:'202124'},paragraph:{spacing:{after:120,line:360}}},
       ...Object.fromEntries(headingStyles.map((id,i)=>[`heading${i+1}`,{basedOn:'Normal',next:'Normal',quickFormat:true,run:{font:{ascii:'Calibri',hAnsi:'Calibri',eastAsia:'黑体'},bold:true,size:[36,30,26,24,22,22][i],color:'202124'},paragraph:{outlineLevel:i,keepNext:true,keepLines:true,indent:{firstLine:0,left:0},spacing:{before:i===0?240:200,after:120},...(settings.numbering?{numbering:{reference:'headings',level:i}}:{})}}])),
       listParagraph:{basedOn:'Normal',next:'ListParagraph',paragraph:{indent:{firstLine:0},spacing:{after:60,line:300}}}
@@ -175,7 +214,8 @@ export async function exportMarkdown(markdown: string, title: string, settings: 
       {id:'Quote',name:'Quote',basedOn:'Normal',run:{color:'596579'},paragraph:{indent:{left:480,firstLine:0},spacing:{before:80,after:120}}},
       {id:'CodeBlock',name:'Code Block',basedOn:'Normal',run:{font:'Consolas',size:19},paragraph:{indent:{firstLine:0},spacing:{after:0,line:260},shading:{fill:'F3F5F8',type:ShadingType.CLEAR}}},
       {id:'TableText',name:'Table Text',basedOn:'Normal',paragraph:{indent:{firstLine:0},spacing:{after:80,line:280}}},
-      {id:'Image',name:'Image',basedOn:'Normal',paragraph:{indent:{firstLine:0},spacing:{before:100,after:160,line:240},keepLines:true}}
+      {id:'Image',name:'Image',basedOn:'Normal',paragraph:{alignment:AlignmentType.CENTER,indent:{firstLine:0},spacing:{before:100,after:160,line:240},keepLines:true}},
+      {id:'Caption',name:'caption',basedOn:'Normal',next:'Normal',quickFormat:true,run:{size:20,color:'202124'},paragraph:{alignment:AlignmentType.CENTER,indent:{firstLine:0},spacing:{before:80,after:120,line:240},keepLines:true}}
     ]},numbering:{config:[...(settings.numbering?[headingNumbering]:[]),...listConfigs]},
     sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:1440,bottom:1440,left:1440,right:1440}}},children:children.length?children:[new Paragraph('')]}]});
   // docx 9.6 has no public option for numbering-level pStyle or character indents.
@@ -188,6 +228,11 @@ export async function exportMarkdown(markdown: string, title: string, settings: 
   if(settings.indent) styleXml=styleXml.replace('w:firstLine="440"','w:firstLineChars="200"');
   styleXml=styleXml.replace(/w:firstLine="0"/g,'w:firstLine="0" w:firstLineChars="0"');
   zip.file('word/styles.xml',styleXml);
+  if(captionCounts.size) {
+    const xml=await zip.file('word/settings.xml')!.async('string');
+    const labels=[...captionCounts.keys()].map(label=>`<w:caption w:name="${label}" w:pos="${label==='表'||label==='Table'?'above':'below'}" w:numFmt="decimal"/>`).join('');
+    zip.file('word/settings.xml',xml.replace('</w:settings>',`<w:captions>${labels}</w:captions></w:settings>`));
+  }
   if(settings.numbering) {
     const xml=await zip.file('word/numbering.xml')!.async('string');
     zip.file('word/numbering.xml',xml.replace(/<w:abstractNum\b[\s\S]*?<\/w:abstractNum>/g,abstract=>{

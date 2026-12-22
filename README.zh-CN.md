@@ -28,6 +28,7 @@
 - **原生多级编号**：可选择 `1、1.1、1.1.1` 编号，与标题样式关联，编号不写死在标题文字里。
 - **统一正文排版**：正文可选不缩进或首行缩进两字符，方便在 Word 中通过样式统一调整。
 - **图片与图表**：本地图片直接嵌入，SVG/WebP 自动转为 PNG，Mermaid 图表也以图片形式进入 Word。
+- **原生图表题注**：相邻的 `图1流程图`、`表1 矩阵表` 等独立题注行转换为 Word“题注”样式与 SEQ 自动编号字段，可生成图表目录、插入交叉引用。兼容 `表1-5`、`图2-1` 等章节式题注，图片及题注居中显示。详见[题注说明](docs/captions.md)。
 - **本地生成文档**：无需账号、云端转换、另装 Pandoc，也不要求安装 Word 才能导出文件。
 - **完整中英双语**：命令、设置、导出界面和反馈提示支持简体中文及英文。
 
@@ -73,7 +74,7 @@
 
 目前通过 **GitHub Releases** 发布，尚未上架 Obsidian 社区插件市场。
 
-1. 从[最新版本](https://github.com/WNGjeanm/obsidian-noteport/releases/latest)下载 `noteport-0.2.0.zip`。
+1. 从[最新版本](https://github.com/WNGjeanm/obsidian-noteport/releases/latest)下载 `noteport-0.3.0.zip`。
 2. 将其中的 `noteport` 文件夹解压到 `<你的笔记库>/.obsidian/plugins/`。
 3. 确认 `.obsidian/plugins/noteport/` 下直接包含 `main.js`、`manifest.json`、`styles.css`。
 4. 重载 Obsidian，在“设置 → 第三方插件”中启用“笔呈 · NotePort”。若有信任提示，请自行审阅并决定。

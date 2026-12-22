@@ -1,6 +1,10 @@
 # Pictures and Mermaid / 图片与 Mermaid
 
-Version / 版本: **0.2.0**
+Version / 版本: **0.3.0**
+
+Standalone pictures and Mermaid pictures are centered. Caption lines can become native Word captions; see the [caption guide](captions.md). Picture height is capped at 700 logical pixels to reserve caption space.
+
+独立图片、Mermaid 图片居中显示。相邻独立题注行可转换为 Word 原生题注，详见[题注说明](captions.md)。图片高度限制为 700 逻辑像素，为题注预留空间。
 
 ## Local pictures / 本地图片
 

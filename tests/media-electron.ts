@@ -46,6 +46,14 @@ app.whenReady().then(async()=>{
     const zip=await JSZip.loadAsync(result.buffer);const xml=await zip.file('word/document.xml')!.async('string');
     const pictureCount=(xml.match(/<w:drawing>/g)||[]).length;assert.equal(pictureCount,6);
     assert.doesNotMatch(xml,/flowchart LR|sequenceDiagram/);
+    const captionResult=await exportMarkdown(await readFile('examples/题注示例.md','utf8'),'Native captions',DEFAULT_SETTINGS,async target=>({data:await readFile('examples/'+decodeURIComponent(target))}),renderer.renderMermaid);
+    assert.equal(captionResult.warnings.length,0);
+    await writeFile('examples/sample-captions.docx',captionResult.buffer);
+    if(process.env.NOTEPORT_TEST_CAPTION_SOURCE) {
+      const privateResult=await exportMarkdown(await readFile(process.env.NOTEPORT_TEST_CAPTION_SOURCE,'utf8'),'Private caption regression',DEFAULT_SETTINGS,undefined,renderer.renderMermaid);
+      assert.equal(privateResult.warnings.length,0);
+      await writeFile('work/private-captions.docx',privateResult.buffer);
+    }
     // Strict renderer/CSP blocks egress and has no Node.js access.
     const active=windows[windows.length-1];
     assert.equal(await active.webContents.executeJavaScript('typeof require'),'undefined');

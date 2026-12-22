@@ -13,13 +13,14 @@ flowchart TD
     A[Current Markdown note / 当前笔记] --> B[Editor snapshot / 捕获编辑器文字]
     B --> C[marked tokens / Markdown 解析]
     C --> D[DOCX elements / 文档元素映射]
+    D --> Q[Adjacent captions / 相邻题注识别]
     E[Vault image resolver / 库内图片解析] --> M[SVG and WebP to PNG / 图片转换]
     M --> D
     C --> R[Isolated Mermaid renderer / 独立图表渲染]
     R --> P[PNG image / 图表图片]
     P --> D
     F[Heading numbering and body settings / 编号与缩进设置] --> D
-    D --> G[Word styles and numbering / 样式与多级列表]
+    Q --> G[Word styles and numbering / 样式与多级列表]
     G --> H[DOCX package / 文档打包]
     H --> I[Targeted OOXML completion / 补全样式关联]
     I --> J[Native save dialog / 原生保存对话框]
@@ -34,6 +35,7 @@ flowchart TD
 | --- | --- |
 | `src/main.ts` | Obsidian lifecycle, command/ribbon/menu, editor capture, modal UI, image resolver, native save dialog and completion UI / 插件入口、编辑器快照、交互、图片解析和保存 |
 | `src/exporter.ts` | Markdown → Word elements, styles, numbering, DOCX packaging, structured warnings / 解析、元素映射、样式编号、打包和提示 |
+| `src/captions.ts` | Caption syntax and image/caption line separation; exporter associates successful media and emits Caption/SEQ plus label definitions / 题注语法、图片题注分行；由导出器关联有效图表并生成原生题注 |
 | `src/media-renderer.ts` | Lazy hidden Electron renderer, bundled Mermaid, SVG/WebP rasterization, timeout and cleanup / 独立渲染、超时和资源释放 |
 | `src/vault-images.ts` | Source-relative attachment resolution and format conversion routing / 附件路径解析和图片转换分流 |
 | `src/settings.ts` | Defaults and defensive settings loading / 默认配置和配置校验 |
@@ -44,6 +46,10 @@ flowchart TD
 | `scripts/package.mjs` | Installable release ZIP and SHA-256 manifest / 安装包和校验清单 |
 
 ## Content pipeline / 内容转换
+
+Caption recognition happens after media resolution, at the top level only. This prevents missing pictures, failed diagrams, code/list/quote content, and unrelated prose from acquiring SEQ fields. Each supported label gets a separate document-order sequence with a cached result. `word/settings.xml` registers the labels and requests field updates. `Caption` uses Word's built-in style ID and name; image and caption styles are centered with body indentation reset. See the [caption guide](captions.md).
+
+题注在图片和图表转换后按顶层相邻关系识别，避免将缺失图片、失败图表、代码列表引用或不相邻正文误作题注。每个标签独立按文档顺序编号，并写入字段缓存、标签定义及更新请求。使用 Word 内置题注样式，图片及题注居中并重置正文缩进。
 
 1. Capture the active note and editor text before opening a modal. Reading mode falls back to the vault file. / 打开弹窗前捕获当前笔记和编辑器内容，必要时读取库内文件。
 2. Remove a leading YAML frontmatter block. Do not alter the source file. / 排除文件头部属性区，不写回原文。

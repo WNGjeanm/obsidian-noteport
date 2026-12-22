@@ -30,6 +30,7 @@ Writing a plan in Obsidian is convenient. Sharing it with a colleague who works 
 - **Real multilevel numbering.** Optionally number headings as `1`, `1.1`, `1.1.1`, linked to the heading styles. Numbers are not pasted into title text.
 - **Consistent body paragraphs.** Choose no first-line indent or a two-character indent. Change the body style in Word to update the document.
 - **Pictures and diagrams.** Embed local pictures, convert SVG/WebP to PNG, and render Mermaid diagrams as static PNG pictures in the document.
+- **Native figure/table captions.** Adjacent standalone lines such as `Figure 1 Overview`, `Table 1 Matrix`, or `图1流程图` become Word Caption paragraphs with SEQ fields, usable in tables of figures and cross-references. Chapter captions such as `图2-1` and `Table 1-5` are supported. Pictures and captions are centered. See the [caption guide](docs/captions.md).
 - **Local export.** No account, cloud conversion, Pandoc installation, or installed Word is needed to generate a file.
 - **English and Simplified Chinese.** Follow Obsidian's language or choose your interface language explicitly.
 
@@ -77,7 +78,7 @@ Image-only paragraphs use a separate, unindented image style. Images in table ce
 
 NotePort is distributed through **GitHub Releases**. It is not yet listed in the Obsidian community directory.
 
-1. Download `noteport-0.2.0.zip` from the [latest release](https://github.com/WNGjeanm/obsidian-noteport/releases/latest).
+1. Download `noteport-0.3.0.zip` from the [latest release](https://github.com/WNGjeanm/obsidian-noteport/releases/latest).
 2. Extract the `noteport` folder into `<your-vault>/.obsidian/plugins/`.
 3. Confirm that `main.js`, `manifest.json`, and `styles.css` are directly inside `.obsidian/plugins/noteport/`.
 4. Reload Obsidian and enable **笔呈 · NotePort** under **Settings → Community plugins**. Review Obsidian's trust prompt yourself if shown.

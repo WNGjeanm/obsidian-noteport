@@ -1,59 +1,35 @@
 # Validation report / 测试记录
 
-Release: **0.2.0** · Date / 日期: **2026-11-19**
+Release: **0.3.0** · Date / 日期: **2026-12-22**
 
 ## Automated regression / 自动回归
 
-**24 tests passed**. The original 16 tests cover native heading styles/numbering, body indentation, lists, tables, formatting, images, language parity, and filenames. Eight media tests add Mermaid insertion order, partial failure recovery, source fallback, size hints, table-cell sizing, high-resolution dimensions, relative/encoded paths, and conversion failure placeholders.
+**32 tests passed**: the existing 24 heading/body/list/table/formatting/media/settings tests plus eight caption tests. Caption coverage includes Chinese no-space syntax, English labels, emphasis, chapter prefixes and rejected multiline syntax, consecutive image/caption lines, centered styles, SEQ fields, registered labels, table placement, separate sequences, renumber warnings, false-positive guards, missing media, failed/successful Mermaid, and height reservation.
 
-**24 项测试通过**：原有 16 项覆盖标题编号、缩进、列表表格、基础格式、图片、双语和文件名；新增 8 项覆盖图表位置、部分失败恢复、源码降级、尺寸参数、单元格尺寸、高分辨率、相对及编码路径、转换失败占位。
+**32 项通过**：保留原有 24 项，新增 8 项题注测试，覆盖中英格式、无空格写法、加粗、章节编号兼容、多行排除、图片紧接题注、原生字段及样式、标签注册、表题位置、独立序列、重排提示、防误识别、缺图及图表失败降级、Mermaid 成功和长图高度。
 
-TypeScript checks and the production build pass. / 类型检查和生产构建通过。
+TypeScript checks, production build, and standard example generation pass. / 类型检查、生产构建和标准示例生成通过。
 
-## Real renderer integration / 实际渲染引擎验证
+## Real renderer integration / 实际渲染验证
 
-Hidden **Electron 45.4.1**, Windows x64, bundled **Mermaid 12.3.0**:
+Windows x64, **Electron 45.4.1**, bundled **Mermaid 12.3.0**. All five diagram types (flowchart, sequence, state, mixed Chinese/HTML labels, mindmap), invalid-source recovery, SVG/WebP rasterization, six-picture mixed export, network blocking, no Node access, timeout cleanup, and window disposal passed again. The caption fixture renders one Mermaid chart and four local pictures without warnings.
 
-| Check / 检查 | Result / 结果 |
-| --- | --- |
-| Flowchart with Chinese labels / 中文流程图 | PNG, 1800 × 564 |
-| Sequence diagram / 时序图 | PNG, 1398 × 1011 |
-| State diagram / 状态图 | PNG, 504 × 972 |
-| HTML line breaks and mixed-language labels / 换行及中英标签 | PNG, 552 × 648 |
-| Mindmap / 思维导图 | PNG, 798 × 897 |
-| Invalid Mermaid followed by valid Mermaid / 错误后继续渲染 | Passed / 通过 |
-| SVG and WebP conversion / SVG 和 WebP 转换 | Passed / 通过 |
-| Mixed export contains four local pictures and two Mermaid pictures / 四张本地图片加两张图表 | Six editable-positioned static pictures / 六张静态图片 |
-| Renderer has no Node access; outbound fetch blocked / 无 Node 权限，网络调用被阻止 | Passed / 通过 |
-| Timeout destroys its hidden window / 超时销毁隐藏窗口 | Passed with deterministic stalled-window test / 阻塞窗口模拟测试通过 |
-| Normal completion and failed rendering leave no windows / 正常及失败后窗口释放 | Passed / 通过 |
+五类图表、中文和 HTML 标签、语法错误后继续渲染、SVG/WebP、六图混合导出、阻止联网、无 Node 权限、超时及窗口清理均再次通过。题注示例含一张 Mermaid 图、四张本地图片，导出无提示。
 
-Raster size reflects the Windows display scale; logical DOCX dimensions remain constrained to the page. No desktop screen capture or private-note fixture is part of this release.
+## Microsoft Word 16.0 / 实际 Word 验证
 
-栅格尺寸包含 Windows 显示缩放，DOCX 中的逻辑尺寸限制在页面内。本次不拍摄桌面截图，不使用私人笔记。
+The fictional caption example contains **eight native SEQ fields**: `图` 1/2, `表` 1, `Figure` 1, `Table` 1, `表` 1-5, and `图` 2-1/2-2. Word recognizes the built-in **题注 / Caption** style. Picture paragraphs and all captions report centered alignment. Word successfully generated figure and table directories, listed caption cross-reference items, inserted working plain and chapter-caption cross-references, and updated the original figure numbers to 2/3 after a new SEQ field was inserted before them. Chapter resets remained correct. The tests close documents without saving these edits.
 
-## Microsoft Word / Word 验证
+虚构示例中八个 SEQ 字段、内置题注样式及图片题注居中得到 Word 对象模型确认。成功生成图目录和表目录、列出并插入交叉引用；在前方新增图编号字段后，原图编号从 1/2 更新为 2/3。验证修改不保存。
 
-Microsoft Word **16.0** opened all three generated examples and exported them to PDF. Word's own object model reported:
+All four public DOCX examples were opened in Word and exported to PDF. Their eight pages were rendered with Poppler and checked for clipping, missing content, alignment, numbering, and caption placement. A user-supplied note was also checked locally: its long Mermaid chart and caption stay on the same page, and its table caption is recognized. The private note and outputs are excluded from Git and release assets.
 
-| Document | Pictures / 图片数 | Pages / 页数 |
-| --- | --- | --- |
-| sample.docx | 1 | 2 |
-| sample-numbered.docx | 1 | 2 |
-| sample-media.docx | 6 | 2 |
+四份公开 DOCX 共八页，使用 Word 导出 PDF 并逐页检查；另用用户提供的笔记做本地回归，长流程图与图题同页，表题可识别。私人笔记及结果不进入 Git 或发布包。
 
-All six pages were rasterized with Poppler and inspected for missing labels, clipping, overlaps, and picture order. Native Word heading numbering also remains present in the numbered examples.
-
-三份文档共六页，使用 Word 导出 PDF、Poppler 栅格化后逐页检查中文、裁切、重叠和图片顺序；带编号示例仍使用 Word 原生标题编号。
-
-LibreOffice was unavailable in the bundled environment; this is not a LibreOffice compatibility pass. / 环境缺少 LibreOffice，此结果不代表其兼容性验证通过。
+Reproduce with `pnpm test`, `pnpm test:media`, and the Word script described in [development](development.md). / 复现方法见开发说明。
 
 ## Verification boundaries / 验证边界
 
-The 0.2.0 Obsidian UI and its @electron/remote bridge were not exercised live. The renderer was tested with real Electron windows using an injected constructor, and DOCX output was opened in real Word. Native save-dialog behavior, lower Obsidian/Electron versions, macOS/Linux/mobile, WPS/Pages/Google Docs, very large files, external Mermaid assets, and all SVG/Markdown extensions are not exhaustively verified.
+The Obsidian interaction UI and its remote bridge were not retested for 0.3.0. Media rendering used real hidden Electron windows. Word behavior was tested on Windows with Microsoft Word 16.0; LibreOffice, WPS, Pages, Google Docs, other platforms, older Obsidian/Electron, very large files, and every Markdown/Mermaid extension are not covered. Very dense long diagrams are reduced to fit and may be hard to read. Manually typed references and chapter prefixes do not follow heading edits automatically. See [caption boundaries](captions.md).
 
-本次未实际操作 0.2.0 的 Obsidian 界面及 @electron/remote 桥接；使用注入构造器创建真实 Electron 窗口验证渲染，并用真实 Word 打开输出。原生保存对话框、较旧 Obsidian/Electron、其他系统及编辑器、大型文件和全部扩展语法未穷尽验证。
-
-[0.1.0 historical report](testing-0.1.0.md) records the earlier live Obsidian/save-flow checks. Those earlier results are not presented as a new 0.2.0 UI pass.
-
-[0.1.0 历史报告](testing-0.1.0.md)保留原先的 Obsidian 和保存流程验证，不作为 0.2.0 新版界面已实测的结论。
+本次未复测 Obsidian 交互界面及远程桥接；真实 Electron 渲染及 Word 验证通过，其他编辑器和平台等未验证。长图缩小后可能较难阅读，正文手写引用及章节前缀不与标题修改自动联动。
