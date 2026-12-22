@@ -18,8 +18,6 @@
 
 </div>
 
-![笔呈导出界面 — screenshot pending / 截图待补充](docs/images/screenshot-placeholder.svg)
-
 <!-- Screenshot slot: replace the image URL above with docs/images/export-zh.png after uploading it. -->
 
 ## 从笔记到可以继续编辑的 Word
@@ -33,7 +31,6 @@
 - **本地生成文档**：无需账号、云端转换、另装 Pandoc，也不要求安装 Word 才能导出文件。
 - **完整中英双语**：命令、设置、导出界面和反馈提示支持简体中文及英文。
 
-![在 Microsoft Word 中打开的实际导出结果 — screenshot pending / 截图待补充](docs/images/screenshot-placeholder.svg)
 
 <!-- Screenshot slot: replace the image URL above with docs/images/word-result.png after uploading it. -->
 
@@ -92,8 +89,6 @@
 | 正文首行缩进 | 两字符 | 仅作用于普通正文 |
 
 导出成功后记住本次编号、缩进选项。界面语言不改变文档语言、字体或缩进规则。
-
-![英文导出界面 — screenshot pending / 截图待补充](docs/images/screenshot-placeholder.svg)
 
 <!-- Screenshot slot: replace the image URL above with docs/images/export-en.png after uploading it. -->
 
